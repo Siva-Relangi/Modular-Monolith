@@ -4,25 +4,24 @@ import com.datacentreops.common.ResourceNotFoundException;
 import com.datacentreops.customer.repository.ColoCustomerRepository;
 import com.datacentreops.environmental.entity.EnvironmentalIncident;
 import com.datacentreops.environmental.repository.EnvironmentalIncidentRepository;
-import com.datacentreops.iam.entity.AuditAction;
-import com.datacentreops.iam.entity.AuditLog;
+import com.datacentreops.iam.entity.*;
 import com.datacentreops.iam.repository.AuditLogRepository;
 import com.datacentreops.iam.repository.UserRepository;
 import com.datacentreops.infrastructure.entity.InstalledAsset;
 import com.datacentreops.infrastructure.entity.Rack;
 import com.datacentreops.infrastructure.repository.InstalledAssetRepository;
 import com.datacentreops.infrastructure.repository.RackRepository;
-import com.datacentreops.notification.entity.Notification;
-import com.datacentreops.notification.entity.NotificationCategory;
-import com.datacentreops.notification.repository.NotificationRepository;
+import com.datacentreops.notification.dto.NotificationRequestDTO;
+import com.datacentreops.notification.enums.NotificationCategory;
+import com.datacentreops.notification.service.NotificationClientService;
 import com.datacentreops.workorder.entity.WorkOrder;
 import com.datacentreops.workorder.entity.WorkOrderStatus;
 import com.datacentreops.workorder.repository.WorkOrderNoteRepository;
 import com.datacentreops.workorder.repository.WorkOrderRepository;
-import com.datacentreops.iam.entity.EntityType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,7 +35,7 @@ public class WorkOrderService {
     private final InstalledAssetRepository assetRepository;
     private final UserRepository userRepository;
     private final WorkOrderNoteRepository noteRepository;
-    private final NotificationRepository notificationRepository;
+    private final NotificationClientService notificationClientService;
     private final AuditLogRepository auditLogRepository;
     private final EnvironmentalIncidentRepository incidentRepository;
 
@@ -47,7 +46,7 @@ public class WorkOrderService {
             InstalledAssetRepository assetRepository,
             UserRepository userRepository,
             WorkOrderNoteRepository noteRepository,
-            NotificationRepository notificationRepository,
+            NotificationClientService notificationClientService,
             AuditLogRepository auditLogRepository,
             EnvironmentalIncidentRepository incidentRepository) {
 
@@ -57,7 +56,7 @@ public class WorkOrderService {
         this.assetRepository = assetRepository;
         this.userRepository = userRepository;
         this.noteRepository = noteRepository;
-        this.notificationRepository = notificationRepository;
+        this.notificationClientService = notificationClientService;
         this.auditLogRepository = auditLogRepository;
         this.incidentRepository = incidentRepository;
     }
@@ -66,6 +65,20 @@ public class WorkOrderService {
     public WorkOrder create(WorkOrder w) {
         validate(w);
         WorkOrder saved = repository.save(w);
+
+        User admin = userRepository.findByRole(Role.ADMIN)
+                .stream()
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No active admin found"));
+
+        NotificationRequestDTO request = new NotificationRequestDTO();
+        request.setUserId(admin.getUserId());
+        request.setCategory(NotificationCategory.WORK_ORDER);
+        request.setMessage("New Work Order " + saved.getWorkOrderId() + " has been created");
+
+        notificationClientService.sendNotification(request);
+
 
         AuditLog audit = new AuditLog();
         audit.setAction(AuditAction.CREATE);
@@ -183,13 +196,13 @@ public class WorkOrderService {
             incidentRepository.save(incident);
         }
 
-        Notification notification = new Notification();
-        notification.setUserId(engineerId);
-        notification.setCategory(NotificationCategory.WORK_ORDER);
-        notification.setMessage(
+        NotificationRequestDTO request = new NotificationRequestDTO();
+        request.setUserId(engineerId);
+        request.setCategory(NotificationCategory.WORK_ORDER);
+        request.setMessage(
                 "Work Order " + saved.getWorkOrderId() + " assigned to you");
 
-        notificationRepository.save(notification);
+        notificationClientService.sendNotification(request);
 
         AuditLog audit = new AuditLog();
         audit.setUserId(engineerId);
@@ -212,13 +225,13 @@ public class WorkOrderService {
         
         WorkOrder saved = repository.save(workOrder);
 
-        Notification notification = new Notification();
-        notification.setUserId(saved.getRequestedById());
-        notification.setCategory(NotificationCategory.WORK_ORDER);
-        notification.setMessage(
+        NotificationRequestDTO request = new NotificationRequestDTO();
+        request.setUserId(saved.getRequestedById());
+        request.setCategory(NotificationCategory.WORK_ORDER);
+        request.setMessage(
                 "Work Order " + saved.getWorkOrderId() + " changed to " + status);
 
-        notificationRepository.save(notification);
+        notificationClientService.sendNotification(request);
 
         AuditLog audit = new AuditLog();
         audit.setUserId(saved.getRequestedById());
@@ -229,7 +242,6 @@ public class WorkOrderService {
 
         return saved;
     }
- 
 
     //  SEARCH
     public List<WorkOrder> findByCustomer(Long customerId) {

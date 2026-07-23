@@ -1,4 +1,4 @@
-package com.datacentreops.notification.entity;
+package com.datacentreops.notification.enums;
 
 public enum NotificationStatus {
     UNREAD,

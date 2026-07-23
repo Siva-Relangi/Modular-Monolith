@@ -11,11 +11,12 @@ import com.datacentreops.iam.repository.UserRepository;
 import com.datacentreops.infrastructure.entity.InstalledAsset;
 import com.datacentreops.infrastructure.repository.InstalledAssetRepository;
 import com.datacentreops.infrastructure.repository.RackRepository;
-import com.datacentreops.notification.repository.NotificationRepository;
-import com.datacentreops.notification.entity.*;
+import com.datacentreops.notification.dto.NotificationRequestDTO;
+import com.datacentreops.notification.enums.NotificationCategory;
 import com.datacentreops.iam.entity.*;
 
 
+import com.datacentreops.notification.service.NotificationClientService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -29,9 +30,9 @@ public class CrossConnectService {
     private final CarrierPresenceRepository carrierRepository;
     private final RackRepository rackRepository;
     private final InstalledAssetRepository assetRepository;
-    private final NotificationRepository notificationRepository;
     private final AuditLogRepository auditLogRepository;
     private final UserRepository userRepository;
+    private final NotificationClientService notificationClientService;
 
     public CrossConnectService(
             CrossConnectRepository repository,
@@ -39,18 +40,18 @@ public class CrossConnectService {
             CarrierPresenceRepository carrierRepository,
             RackRepository rackRepository,
             InstalledAssetRepository assetRepository, 
-            NotificationRepository notificationRepository, 
             AuditLogRepository auditLogRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NotificationClientService notificationClientService) {
 
         this.repository = repository;
         this.customerRepository = customerRepository;
         this.carrierRepository = carrierRepository;
         this.rackRepository = rackRepository;
         this.assetRepository = assetRepository;
-        this.notificationRepository = notificationRepository;
         this.auditLogRepository = auditLogRepository;
         this.userRepository = userRepository;
+        this.notificationClientService = notificationClientService;
     }
 
     //  CREATE
@@ -177,13 +178,13 @@ public class CrossConnectService {
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("No active admin found"));
 
-        Notification notification = new Notification();
-        notification.setUserId(admin.getUserId());
-        notification.setCategory(NotificationCategory.CROSS_CONNECT);
-        notification.setMessage(
+        NotificationRequestDTO request = new NotificationRequestDTO();
+        request.setUserId(admin.getUserId());
+        request.setCategory(NotificationCategory.CROSS_CONNECT);
+        request.setMessage(
                 "Cross Connect " + saved.getCrossConnectId() + " changed to " + status);
 
-        notificationRepository.save(notification);
+        notificationClientService.sendNotification(request);
 
 
         AuditLog audit = new AuditLog();
@@ -193,7 +194,6 @@ public class CrossConnectService {
         auditLogRepository.save(audit);
         return saved;
     }
- 
 
     //  SEARCH
     public List<CrossConnect> findByCustomer(Long customerId) {

@@ -1,7 +1,7 @@
 package com.datacentreops.notification.dto;
 
-import com.datacentreops.notification.entity.NotificationCategory;
-import com.datacentreops.notification.entity.NotificationStatus;
+import com.datacentreops.notification.enums.NotificationStatus;
+import com.datacentreops.notification.enums.NotificationCategory;
 import lombok.Getter;
 import lombok.Setter;
 

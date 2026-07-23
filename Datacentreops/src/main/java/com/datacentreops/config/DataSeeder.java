@@ -12,15 +12,13 @@ import com.datacentreops.iam.repository.UserRepository;
 import com.datacentreops.infrastructure.entity.*;
 import com.datacentreops.infrastructure.repository.*;
 
-import com.datacentreops.notification.entity.*;
-import com.datacentreops.notification.repository.NotificationRepository;
+
 
 import com.datacentreops.workorder.entity.*;
 import com.datacentreops.workorder.repository.WorkOrderRepository;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Component;
 
 //@Component
 public class DataSeeder implements CommandLineRunner {
@@ -31,7 +29,6 @@ public class DataSeeder implements CommandLineRunner {
     private final RackRepository racks;
     private final WorkOrderRepository workOrders;
     private final EnvironmentalReadingRepository readings;
-    private final NotificationRepository notifications;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(UserRepository users,
@@ -40,7 +37,6 @@ public class DataSeeder implements CommandLineRunner {
                       RackRepository racks,
                       WorkOrderRepository workOrders,
                       EnvironmentalReadingRepository readings,
-                      NotificationRepository notifications,
                       PasswordEncoder passwordEncoder) {
         this.users = users;
         this.customers = customers;
@@ -48,7 +44,6 @@ public class DataSeeder implements CommandLineRunner {
         this.racks = racks;
         this.workOrders = workOrders;
         this.readings = readings;
-        this.notifications = notifications;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -129,13 +124,5 @@ public class DataSeeder implements CommandLineRunner {
         reading.setUnit("C");
         reading.setStatus(ReadingStatus.NORMAL);
         readings.save(reading);
-
-        //  NOTIFICATION
-        Notification note = new Notification();
-        note.setUserId(engineer.getUserId());
-        note.setMessage("New urgent remote hands work order raised");
-        note.setCategory(NotificationCategory.WORK_ORDER);
-        note.setStatus(NotificationStatus.UNREAD);
-        notifications.save(note);
     }
 }

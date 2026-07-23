@@ -3,14 +3,16 @@ package com.datacentreops.environmental.service;
 import com.datacentreops.common.ResourceNotFoundException;
 import com.datacentreops.environmental.entity.*;
 import com.datacentreops.iam.entity.*;
-import com.datacentreops.notification.entity.*;
+import com.datacentreops.notification.dto.NotificationRequestDTO;
 import com.datacentreops.environmental.repository.EnvironmentalReadingRepository;
 import com.datacentreops.iam.repository.AuditLogRepository;
 import com.datacentreops.environmental.repository.EnvironmentalIncidentRepository;
 import com.datacentreops.infrastructure.repository.DataHallRepository;
-import com.datacentreops.notification.repository.NotificationRepository;
+import com.datacentreops.notification.enums.NotificationCategory;
+
 import com.datacentreops.iam.repository.UserRepository;
 
+import com.datacentreops.notification.service.NotificationClientService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -21,22 +23,22 @@ public class EnvironmentalReadingService {
     private final EnvironmentalReadingRepository repository;
     private final DataHallRepository dataHallRepository;
     private final EnvironmentalIncidentRepository incidentRepository;
-    private final NotificationRepository notificationRepository;
     private final AuditLogRepository auditLogRepository;
     private final UserRepository userRepository;
+    private final NotificationClientService notificationClientService;
 
     public EnvironmentalReadingService(EnvironmentalReadingRepository repository,
                                        DataHallRepository dataHallRepository,
                                        EnvironmentalIncidentRepository incidentRepository,
-                                       NotificationRepository notificationRepository,
                                        AuditLogRepository auditLogRepository,
-                                       UserRepository userRepository) {
+                                       UserRepository userRepository,
+                                       NotificationClientService notificationClientService) {
         this.repository = repository;
         this.dataHallRepository = dataHallRepository;
         this.incidentRepository = incidentRepository;
-        this.notificationRepository = notificationRepository;
         this.auditLogRepository = auditLogRepository;
         this.userRepository = userRepository;
+        this.notificationClientService = notificationClientService;
     }
 
     //  CREATE
@@ -90,13 +92,13 @@ public class EnvironmentalReadingService {
                         .findFirst()
                         .orElseThrow(() -> new IllegalStateException("No active admin found"));
 
-            Notification notification = new Notification();
-            notification.setUserId(admin.getUserId());
-            notification.setCategory(NotificationCategory.ENVIRONMENTAL);
-            notification.setMessage(
+            NotificationRequestDTO  request = new NotificationRequestDTO();
+            request.setUserId(admin.getUserId());
+            request.setCategory(NotificationCategory.ENVIRONMENTAL);
+            request.setMessage(
                     "Critical Environmental Incident detected in Hall " + saved.getHallId());
 
-            notificationRepository.save(notification);
+            notificationClientService.sendNotification(request);
 
             AuditLog audit = new AuditLog();
             audit.setAction(AuditAction.CREATE);
